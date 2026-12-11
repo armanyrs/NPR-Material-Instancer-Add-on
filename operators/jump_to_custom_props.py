@@ -3,9 +3,10 @@ Operator to switch the Properties editor directly to the Object tab (Custom Prop
 """
 import bpy
 
-class MATERIAL_OT_JumpToCustomProps(bpy.types.Operator):
+
+class MI_OT_JumpToCustomProps(bpy.types.Operator):
     """Switches the Properties editor to the Object tab to view and manage Custom Properties"""
-    bl_idname = "npr.jump_to_custom_props"
+    bl_idname = "mi.jump_to_custom_props"
     bl_label = "Open Object Custom Properties"
     bl_description = "Switches the Properties editor to the Object tab to view and manage Custom Properties"
     bl_options = {'REGISTER'}
@@ -23,7 +24,7 @@ class MATERIAL_OT_JumpToCustomProps(bpy.types.Operator):
                         if space.type == 'PROPERTIES':
                             space.context = 'OBJECT'
                             found = True
-                            
+
         if found:
             self.report({'INFO'}, "Switched Properties Editor to Object > Custom Properties.")
         else:

@@ -66,3 +66,18 @@ def get_socket_by_identifier_or_name(sockets, *names):
         if sock.name.lower() in lower_names or sock.identifier.lower() in lower_names:
             return sock
     return None
+
+
+def add_group_output_socket(node_tree, name, socket_type):
+    """
+    Adds an output socket to a ShaderNodeTree (NodeGroup) compatibly across
+    Blender 3.6 (node_tree.outputs) and Blender 4.0+/5.x (node_tree.interface).
+    """
+    if hasattr(node_tree, "interface"):
+        return node_tree.interface.new_socket(
+            name=name,
+            in_out='OUTPUT',
+            socket_type=socket_type,
+        )
+    return node_tree.outputs.new(socket_type, name)
+
