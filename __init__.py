@@ -1,7 +1,7 @@
 """
 Universal Material Instancer Add-on for Blender.
-100% Native ShaderNodeGroup Material Parameters with 0ms shader recompilation:
-1. Drag a wire from ANY shader socket -> search 'Expose Parameter' (or Shift+A -> 'Expose Parameter')
+100% Pure-Python Native ShaderNodeGroup Material Parameters with 0ms shader recompilation:
+1. Press Shift+A -> 'Expose Parameter' and connect it to ANY shader socket
 2. Automatically creates a Tab-openable native Node Group matching the socket type (Color / Factor 0-1 / Float / Vector XYZ)
 3. Press F2 on the node (or click Rename in Sidebar) to rename everywhere; press Tab to inspect/customize inside!
 """
@@ -9,10 +9,10 @@ Universal Material Instancer Add-on for Blender.
 bl_info = {
     "name": "Universal Material Instancer",
     "author": "Armany Saputra",
-    "version": (2, 0, 1),
+    "version": (2, 0, 2),
     "blender": (3, 6, 0),
-    "location": "Shader Editor > Drag Socket / Shift+A > Expose Parameter / Sidebar (N)",
-    "description": "Drag from any shader socket and search 'Expose Parameter' for native Tab-openable Material Parameters with 0ms compilation",
+    "location": "Shader Editor > Shift+A > Expose Parameter / Sidebar (N)",
+    "description": "Shift+A > Expose Parameter: native Tab-openable Material Parameters with auto-type detection and 0ms compilation",
     "category": "Material",
     "doc_url": "https://github.com/armanyrs/NPR-Material-Instancer-Add-on",
     "tracker_url": "https://github.com/armanyrs/NPR-Material-Instancer-Add-on/issues",

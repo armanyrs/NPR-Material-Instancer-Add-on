@@ -59,11 +59,10 @@ class MI_PT_MainPanel(bpy.types.Panel):
 
         if not exposed:
             col_tip = box_params.column(align=True)
-            col_tip.label(text="Drag wire from any socket >", icon='NODETREE')
-            col_tip.label(text="search 'Expose Parameter'", icon='VIEWZOOM')
+            col_tip.label(text="Shift+A > Expose Parameter", icon='ADD')
+            col_tip.label(text="Connect to any shader socket", icon='NODETREE')
             col_tip.separator()
-            col_tip.label(text="Or Shift+A > Expose Parameter", icon='ADD')
-            col_tip.label(text="Press F2 on node to rename", icon='GREASEPENCIL')
+            col_tip.label(text="F2 to rename  |  Tab to edit inside", icon='INFO')
         else:
             col_p = box_params.column(align=True)
             for attr_key, info in exposed.items():
