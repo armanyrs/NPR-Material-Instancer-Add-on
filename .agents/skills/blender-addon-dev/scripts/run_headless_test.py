@@ -56,20 +56,32 @@ def run_tests():
         principled = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
         mapping = mat.node_tree.nodes.new('ShaderNodeMapping')
 
-        # 3. Test Single-Entry Asset-Marked Link-Drag Template -> In-Place Native NodeGroup Finalization
-        print("\n[STEP 3] Testing Single-Entry Link-Drag -> In-Place Native ShaderNodeGroup...")
+        # 3. Test Single-Entry Asset Library Link-Drag -> In-Place Native NodeGroup Finalization
+        print("\n[STEP 3] Testing Single-Entry Asset Library Link-Drag -> In-Place Native ShaderNodeGroup...")
         from universal_material_instancer.nodes.expose_parameter_node import (
             ensure_link_drag_template_group,
             convert_template_group_nodes,
             sync_f2_label_renames,
             _get_group_output_names,
+            _get_bundled_assets_dir,
             TEMPLATE_GROUP_NAME,
+            ASSET_LIBRARY_NAME,
+            ASSET_CATALOG_UUID,
         )
-        tpl = ensure_link_drag_template_group()
-        assert tpl is not None and tpl.name == TEMPLATE_GROUP_NAME and tpl.use_fake_user is True
+        if bpy.app.version >= (4, 0, 0):
+            ensure_link_drag_template_group()
+            lib = bpy.context.preferences.filepaths.asset_libraries.get(ASSET_LIBRARY_NAME)
+            assert lib is not None, "Bundled 'Universal Material Instancer' Asset Library must be registered on 4.0+/5.x"
+            blend_path = os.path.join(_get_bundled_assets_dir(), "expose_parameter.blend")
+            with bpy.data.libraries.load(blend_path, link=False) as (data_from, data_to):
+                data_to.node_groups = [TEMPLATE_GROUP_NAME]
+            tpl = bpy.data.node_groups.get(TEMPLATE_GROUP_NAME)
+            assert tpl is not None and tpl.asset_data is not None
+            assert tpl.asset_data.catalog_id == ASSET_CATALOG_UUID, f"Expected catalog UUID {ASSET_CATALOG_UUID}, got {tpl.asset_data.catalog_id}"
+        else:
+            tpl = ensure_link_drag_template_group()
+            assert tpl is not None and tpl.name == TEMPLATE_GROUP_NAME and tpl.use_fake_user is True
         assert _get_group_output_names(tpl) == ["Param"]
-        if hasattr(tpl, "asset_mark"):
-            assert tpl.asset_data is not None, "Template must be asset-marked for Link-Drag Search"
 
         # Simulate Link-Drag drops on Metallic, Base Color, and Mapping Scale
         drag_metal = mat.node_tree.nodes.new('ShaderNodeGroup')
@@ -92,6 +104,7 @@ def run_tests():
         # Verify ALL 3 remained native ShaderNodeGroup nodes in-place (same node object!)
         assert drag_metal.type == 'GROUP' and drag_metal.label == "Metallic"
         assert drag_metal.use_custom_color is False, "Must keep native green NodeGroup appearance"
+        assert drag_metal.show_options is False, "Browse Node Tree / Fake User row must be hidden"
         assert _get_group_output_names(drag_metal.node_tree) == ["Value"]
         assert drag_metal.outputs['Value'].is_linked
         assert drag_metal.node_tree.umi_param_meta.is_param_group is True
@@ -120,6 +133,7 @@ def run_tests():
         assert bpy.ops.mi.add_expose_parameter(use_transform=False) == {'FINISHED'}
         pending_node = mat.node_tree.nodes.active
         assert pending_node.type == 'GROUP' and pending_node.node_tree.umi_param_meta.is_pending_connect is True
+        assert pending_node.show_options is False, "Pending Shift+A node must hide Browse/Fake User row"
 
         mat.node_tree.links.new(pending_node.outputs['Param'], principled.inputs['Roughness'])
         convert_template_group_nodes()

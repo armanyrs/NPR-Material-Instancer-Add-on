@@ -9,7 +9,7 @@ Universal Material Instancer Add-on for Blender.
 bl_info = {
     "name": "Universal Material Instancer",
     "author": "Armany Saputra",
-    "version": (2, 0, 0),
+    "version": (2, 0, 1),
     "blender": (3, 6, 0),
     "location": "Shader Editor > Drag Socket / Shift+A > Expose Parameter / Sidebar (N)",
     "description": "Drag from any shader socket and search 'Expose Parameter' for native Tab-openable Material Parameters with 0ms compilation",

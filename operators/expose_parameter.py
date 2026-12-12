@@ -66,6 +66,7 @@ class MI_OT_AddExposeParameter(bpy.types.Operator):
         grp.node_tree = create_pending_param_node_tree()
         grp.label = "Expose Parameter"
         grp.width = 180
+        grp.show_options = False
 
         sdata = getattr(context, "space_data", None)
         if sdata and hasattr(sdata, "cursor_location"):

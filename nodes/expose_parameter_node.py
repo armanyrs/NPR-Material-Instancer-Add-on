@@ -16,6 +16,7 @@ How it works:
   the Node Group, internal Attribute node, and Object Custom Properties across all objects
   while preserving every object's existing values.
 """
+import os
 import bpy
 from ..utils.compatibility import add_group_output_socket
 from ..utils.node_helpers import get_attribute_output_socket
@@ -31,6 +32,8 @@ from ..core.parameter_manager import (
 
 # Public asset-marked template ShaderNodeGroup name for Link-Drag Search
 TEMPLATE_GROUP_NAME = "Expose Parameter"
+ASSET_LIBRARY_NAME = "Universal Material Instancer"
+ASSET_CATALOG_UUID = "a8e1b4d2-7c9f-4a3e-9b1c-5d2e8f6a1c3b"
 
 _WATCH_TIMER_PENDING = False
 _WATCH_START_OP_PTR = None
@@ -131,7 +134,7 @@ def create_pending_param_node_tree():
     connecting to a socket). Has 1 universal 'Param' output; auto-converts to the exact
     typed 1-output group the moment it is connected to any socket!
     """
-    nt = bpy.data.node_groups.new("Expose Parameter (Unlinked)", 'ShaderNodeTree')
+    nt = bpy.data.node_groups.new(".Expose Parameter (Pending)", 'ShaderNodeTree')
     add_group_output_socket(nt, "Param", 'NodeSocketFloat')
 
     attr = nt.nodes.new('ShaderNodeAttribute')
@@ -160,13 +163,100 @@ def create_pending_param_node_tree():
     return nt
 
 
+def _get_bundled_assets_dir():
+    """Returns the absolute path to the add-on's bundled assets/ directory."""
+    addon_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(addon_root, "assets")
+
+
+def _is_template_group(nt):
+    """
+    Returns True if nt is the temporary 'Expose Parameter' template group
+    (either local or appended as 'Expose Parameter' / 'Expose Parameter.001'
+    from the bundled Material Instancer Asset Library).
+    """
+    if not nt or nt.type != 'SHADER':
+        return False
+    meta = getattr(nt, "umi_param_meta", None)
+    if meta and meta.is_param_group:
+        return False
+    name = nt.name or ""
+    if not (name == TEMPLATE_GROUP_NAME or name.startswith(TEMPLATE_GROUP_NAME + ".")):
+        return False
+    return _get_group_output_names(nt) == ["Param"]
+
+
+def register_addon_asset_library():
+    """
+    Registers the bundled assets/ folder (containing expose_parameter.blend and
+    blender_assets.cats.txt) as a Blender Asset Library on Blender 4.0+/5.x so
+    'Expose Parameter' appears cleanly under the named 'Material Instancer' catalog
+    instead of 'Unassigned', and works in Link-Drag Search across every .blend file
+    without polluting bpy.data.node_groups.
+    """
+    if bpy.app.version < (4, 0, 0):
+        return False
+    assets_dir = _get_bundled_assets_dir()
+    if not os.path.isdir(assets_dir) or not os.path.isfile(os.path.join(assets_dir, "expose_parameter.blend")):
+        return False
+    try:
+        prefs = bpy.context.preferences
+        libs = prefs.filepaths.asset_libraries
+        existing = libs.get(ASSET_LIBRARY_NAME)
+        if existing is None:
+            existing = libs.new(name=ASSET_LIBRARY_NAME, directory=assets_dir)
+        else:
+            if os.path.normpath(existing.path) != os.path.normpath(assets_dir):
+                existing.path = assets_dir
+        if hasattr(existing, "import_method"):
+            existing.import_method = 'APPEND'
+        return True
+    except Exception:
+        return False
+
+
+def unregister_addon_asset_library():
+    """Removes the bundled Universal Material Instancer Asset Library on unregister."""
+    try:
+        prefs = bpy.context.preferences
+        libs = prefs.filepaths.asset_libraries
+        existing = libs.get(ASSET_LIBRARY_NAME)
+        if existing is not None:
+            libs.remove(existing)
+    except Exception:
+        pass
+
+
+def cleanup_legacy_local_template_groups():
+    """
+    Removes any leftover local 'Expose Parameter' template groups (e.g., from v2.0.0
+    that showed up under 'Unassigned') when unused so Shift+A stays clean.
+    """
+    if not hasattr(bpy, "data") or not hasattr(bpy.data, "node_groups"):
+        return
+    for nt in list(bpy.data.node_groups):
+        if _is_template_group(nt):
+            # Only remove if no active node in any tree references it
+            real_users = nt.users - (1 if nt.use_fake_user else 0)
+            if real_users <= 0:
+                try:
+                    nt.use_fake_user = False
+                    bpy.data.node_groups.remove(nt)
+                except (RuntimeError, ReferenceError):
+                    pass
+
+
 def ensure_link_drag_template_group():
     """
-    Ensures a public ShaderNodeGroup named 'Expose Parameter' with ONE single
-    universal output socket ('Param') exists in bpy.data.node_groups and is
-    marked as an asset via asset_mark() so Blender's Link-Drag Search shows
-    ONLY ONE entry ('Expose Parameter -> Param') when dragging from ANY socket.
+    Ensures the 'Expose Parameter' template is available for Link-Drag Search:
+    - On Blender 4.0+/5.x with bundled assets/: registers the named 'Material Instancer'
+      Asset Library and cleans up any old local 'Unassigned' template groups.
+    - Fallback (Blender 3.6 or if assets/ is absent): creates a local template group.
     """
+    if bpy.app.version >= (4, 0, 0) and register_addon_asset_library():
+        cleanup_legacy_local_template_groups()
+        return None
+
     if not hasattr(bpy, "data") or not hasattr(bpy.data, "node_groups"):
         return None
 
@@ -222,7 +312,7 @@ def _iter_editable_shader_trees():
     for ng in bpy.data.node_groups:
         if not ng or ng.type != 'SHADER':
             continue
-        if ng.name == TEMPLATE_GROUP_NAME:
+        if _is_template_group(ng):
             continue
         meta = getattr(ng, "umi_param_meta", None)
         if meta and meta.is_param_group:
@@ -259,12 +349,21 @@ def _finalize_group_node_in_place(parent_tree, grp_node, context=None):
 
     target_sock = _get_first_exposable_target(grp_node)
 
+    # Placed unlinked (e.g. via Shift+A -> Material Instancer -> Expose Parameter) -> keep as pending native group
     if target_sock is None:
-        # Placed unlinked (e.g. via Shift+A -> Expose Parameter) -> keep as pending native group
         if not (old_nt and getattr(old_nt, "umi_param_meta", None) and old_nt.umi_param_meta.is_pending_connect):
             grp_node.node_tree = create_pending_param_node_tree()
             grp_node.label = "Expose Parameter"
             grp_node.width = 180
+        grp_node.show_options = False
+        if old_nt and _is_template_group(old_nt) and bpy.app.version >= (4, 0, 0):
+            real_users = old_nt.users - (1 if old_nt.use_fake_user else 0)
+            if real_users <= 0:
+                try:
+                    old_nt.use_fake_user = False
+                    bpy.data.node_groups.remove(old_nt)
+                except (RuntimeError, ReferenceError):
+                    pass
         return False
 
     # Connected to a destination socket -> auto-detect type, factor, default value & clean name!
@@ -289,6 +388,7 @@ def _finalize_group_node_in_place(parent_tree, grp_node, context=None):
     grp_node.node_tree = new_nt
     grp_node.label = param_name
     grp_node.width = 180
+    grp_node.show_options = False
 
     # Reconnect all outgoing links onto the new typed output socket
     out_name, _, _ = _socket_spec_for_param_type(param_type)
@@ -297,14 +397,22 @@ def _finalize_group_node_in_place(parent_tree, grp_node, context=None):
         for to_sock in outgoing:
             parent_tree.links.new(new_out, to_sock)
 
-    # Clean up temporary pending node tree if unused
-    if old_nt and old_nt.name != TEMPLATE_GROUP_NAME:
+    # Clean up temporary pending OR appended template node tree if unused
+    if old_nt:
         old_meta = getattr(old_nt, "umi_param_meta", None)
         if old_meta and old_meta.is_pending_connect and old_nt.users == 0:
             try:
                 bpy.data.node_groups.remove(old_nt)
             except (RuntimeError, ReferenceError):
                 pass
+        elif _is_template_group(old_nt) and bpy.app.version >= (4, 0, 0):
+            real_users = old_nt.users - (1 if old_nt.use_fake_user else 0)
+            if real_users <= 0:
+                try:
+                    old_nt.use_fake_user = False
+                    bpy.data.node_groups.remove(old_nt)
+                except (RuntimeError, ReferenceError):
+                    pass
 
     # Register default on Material & create clean Object Custom Property on all objects
     register_parameter_on_materials_and_objects(
@@ -342,7 +450,7 @@ def convert_template_group_nodes():
             if not nt:
                 continue
 
-            if nt.name == TEMPLATE_GROUP_NAME:
+            if _is_template_group(nt):
                 _finalize_group_node_in_place(tree, node)
             else:
                 meta = getattr(nt, "umi_param_meta", None)
@@ -434,7 +542,7 @@ def _has_pending_template_nodes():
                 nt = getattr(n, "node_tree", None)
                 if not nt:
                     continue
-                if nt.name == TEMPLATE_GROUP_NAME:
+                if _is_template_group(nt):
                     return True
     return False
 
