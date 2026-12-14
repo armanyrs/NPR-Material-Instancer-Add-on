@@ -1,6 +1,6 @@
 """
-Shader Editor Sidebar (N-Panel > 'Material Instancer').
-Clean inspector to tweak per-object Material Parameters, sync new objects,
+Shader Editor Sidebar (N-Panel > 'Parameter Exposer').
+Simple inspector to tweak exposed per-object parameters, sync new objects,
 clean unused tracked properties, and jump to Object > Custom Properties.
 """
 import bpy
@@ -11,11 +11,11 @@ from ..core.parameter_manager import (
 
 
 class MI_PT_MainPanel(bpy.types.Panel):
-    """Sidebar Panel for Material Instancer in the Shader Editor"""
+    """Sidebar Panel for Parameter Exposer in the Shader Editor"""
     bl_space_type = 'NODE_EDITOR'
     bl_region_type = 'UI'
-    bl_category = 'Material Instancer'
-    bl_label = "Material Instancer"
+    bl_category = 'Parameter Exposer'
+    bl_label = "Parameter Exposer"
 
     @classmethod
     def poll(cls, context):

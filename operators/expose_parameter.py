@@ -198,10 +198,10 @@ class MI_OT_UnexposeParameter(bpy.types.Operator):
 
 
 class MI_OT_CleanUnusedProperties(bpy.types.Operator):
-    """Purges tracked Material Instancer properties no longer used by any assigned shader node"""
+    """Purges tracked Parameter Exposer properties no longer used by any assigned shader node"""
     bl_idname = "mi.clean_unused_properties"
     bl_label = "Clean Unused Properties"
-    bl_description = "Remove unused Material Instancer properties without touching unrelated custom properties"
+    bl_description = "Remove unused Parameter Exposer properties without touching unrelated custom properties"
     bl_options = {'REGISTER', 'UNDO'}
 
     property_key: bpy.props.StringProperty(name="Property Key", default="", options={'SKIP_SAVE'})
@@ -213,7 +213,7 @@ class MI_OT_CleanUnusedProperties(bpy.types.Operator):
             self.report({'INFO'}, f"Cleaned unused property '{self.property_key}' from {count} object(s).")
         else:
             total = purge_all_unused_properties(context)
-            self.report({'INFO'}, f"Purged {total} unused Material Instancer property/properties.")
+            self.report({'INFO'}, f"Purged {total} unused Parameter Exposer property/properties.")
         return {'FINISHED'}
 
 
