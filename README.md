@@ -12,9 +12,9 @@ Share **one material** across multiple objects and tweak each object's color, ro
 
 ## Demo
 
-[![Watch Demo on YouTube](https://i.ytimg.com/vi/-YNug_fiRdg/maxresdefault.jpg)](https://www.youtube.com/watch?v=-YNug_fiRdg)
+[![Watch Demo on YouTube](https://i.ytimg.com/vi/cMtjE23lg1Q/maxresdefault.jpg)](https://youtu.be/cMtjE23lg1Q)
 
-[(Demo) Material instancing system on Blender3D](https://www.youtube.com/watch?v=-YNug_fiRdg)
+[Parameter Exposer — Simple Material Instancing Add-on for Blender (Demo)](https://youtu.be/cMtjE23lg1Q)
 
 ---
 
